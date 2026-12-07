@@ -13,7 +13,8 @@ public class Main {
                 System.out.println("2: Eliminar producto");
                 System.out.println("3: Salir");
 
-                int opcion = leerEntero(sc, "Seleccione una opcion: ");
+                System.out.print("Seleccione una opcion: ");
+                int opcion = Integer.parseInt(sc.nextLine());
                 switch (opcion) {
                     case 1:
                         agregarProducto(sc, productos);
@@ -21,9 +22,9 @@ public class Main {
                     case 2:
                         eliminarProducto(sc, productos);
                         break;
-
-                    default:
-                        System.out.println("Opcion no valida.");
+                    case 3:
+                        ejecutando = false;
+                        break;
                 }
             }
         }
@@ -35,27 +36,10 @@ public class Main {
         System.out.println("2: Celular");
         System.out.println("3: Periferico");
         System.out.println("4: Monitor");
-        int tipo = leerEntero(sc, "Seleccione una opcion: ");
-        if (tipo < 1 || tipo > 4) {
-            System.out.println("Tipo de producto no valido.");
-            return;
-        }
+        System.out.print("Seleccione una opcion: ");
+        int tipo = Integer.parseInt(sc.nextLine());
 
-        String codigo;
-        do {
-            codigo = leerTexto(sc, "Codigo: ");
-            boolean codigoExiste = false;
-            for (Producto existente : productos) {
-                if (existente.codigo.equalsIgnoreCase(codigo)) {
-                    codigoExiste = true;
-                    break;
-                }
-            }
-            if (codigoExiste) {
-                System.out.println("Ya existe un producto con ese codigo.");
-                codigo = null;
-            }
-        } while (codigo == null);
+        String codigo = leerTexto(sc, "Codigo: ");
 
         String nombre = leerTexto(sc, "Nombre: ");
         String marca = leerTexto(sc, "Marca: ");
@@ -65,7 +49,8 @@ public class Main {
         switch (tipo) {
             case 1:
                 String procesadorPc = leerTexto(sc, "Procesador: ");
-                int ramPc = leerEntero(sc, "Memoria RAM (GB): ");
+                System.out.print("Memoria RAM (GB): ");
+                int ramPc = Integer.parseInt(sc.nextLine());
                 String placaMadre = leerTexto(sc, "Placa madre: ");
                 String placaVideo = leerTexto(sc, "Placa de video: ");
                 producto = new Computadora(nombre, marca, modelo, procesadorPc, ramPc, placaMadre, placaVideo);
@@ -83,8 +68,10 @@ public class Main {
                 break;
             default:
                 String resolucion = leerTexto(sc, "Resolucion: ");
-                double pulgadas = leerDecimal(sc, "Tamano en pulgadas: ");
-                int tasaRefresco = leerEntero(sc, "Tasa de refresco (Hz): ");
+                System.out.print("Tamano en pulgadas: ");
+                double pulgadas = Double.parseDouble(sc.nextLine().replace(',', '.'));
+                System.out.print("Tasa de refresco (Hz): ");
+                int tasaRefresco = Integer.parseInt(sc.nextLine());
                 producto = new Monitor(nombre, marca, modelo, resolucion, pulgadas, tasaRefresco);
                 break;
         }
@@ -111,25 +98,4 @@ public class Main {
         return sc.nextLine().trim();
     }
 
-    private static int leerEntero(Scanner sc, String mensaje) {
-        while (true) {
-            System.out.print(mensaje);
-            try {
-                return Integer.parseInt(sc.nextLine().trim());
-            } catch (NumberFormatException e) {
-                System.out.println("Ingrese un numero entero valido.");
-            }
-        }
-    }
-
-    private static double leerDecimal(Scanner sc, String mensaje) {
-        while (true) {
-            System.out.print(mensaje);
-            try {
-                return Double.parseDouble(sc.nextLine().trim().replace(',', '.'));
-            } catch (NumberFormatException e) {
-                System.out.println("Ingrese un numero valido.");
-            }
-        }
-    }
 }
