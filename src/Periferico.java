@@ -1,17 +1,38 @@
-public class Periferico extends Producto {
-    private String tipo;
-    private String conexion;
+import java.util.Locale;
 
-    public Periferico(String nombre, String marca, String modelo, String tipo, String conexion) {
-        this.nombre = nombre;
-        this.marca = marca;
-        this.modelo = modelo;
-        this.tipo = tipo;
+public class Periferico extends Producto {
+    private String conexion;
+    private boolean inalambrico;
+
+    public Periferico(String codigo, String nombre, String marca, String modelo, double precio, int stock,
+                      String conexion, boolean inalambrico) {
+        super(codigo, nombre, marca, modelo, precio, stock);
         this.conexion = conexion;
+        this.inalambrico = inalambrico;
+    }
+
+    public String getConexion() {
+        return conexion;
+    }
+
+    public boolean isInalambrico() {
+        return inalambrico;
+    }
+
+    @Override
+    public String getCategoria() {
+        return "Periferico";
+    }
+
+    @Override
+    public String aFormatoCSV() {
+        return String.format(Locale.US, "PERIFERICO;%s;%s;%s;%s;%.2f;%d;%s;%b",
+                getCodigo(), getNombre(), getMarca(), getModelo(), getPrecio(), getStock(),
+                conexion, inalambrico);
     }
 
     @Override
     public String toString() {
-        return super.toString() + ", tipo=" + tipo + ", conexion=" + conexion;
+        return super.toString() + " | Conexion: " + conexion + ", Inalambrico: " + (inalambrico ? "Si" : "No");
     }
 }

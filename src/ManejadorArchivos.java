@@ -1,8 +1,22 @@
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
 // Clase encargada de leer el archivo CSV inicial y exportar resultados nuevos
 public class ManejadorArchivos {
+
+    // Resuelve la ubicación de productos.csv según desde qué carpeta se ejecute el programa
+    public String resolverRutaProductos() {
+        File local = new File("productos.csv");
+        if (local.exists()) {
+            return local.getPath();
+        }
+        File enSubcarpeta = new File("Gestor-de-productos-master", "productos.csv");
+        if (enSubcarpeta.exists()) {
+            return enSubcarpeta.getPath();
+        }
+        return "productos.csv";
+    }
 
     // Lee productos.csv línea por línea y devuelve una lista con los objetos cargados
     public ArrayList<Producto> leerProductos(String rutaArchivo) {
@@ -16,7 +30,8 @@ public class ManejadorArchivos {
         }
 
         // try-with-resources: abre el archivo para lectura y lo cierra automáticamente al terminar
-        try (BufferedReader br = new BufferedReader(new FileReader(archivo))) {
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new FileInputStream(archivo), StandardCharsets.UTF_8))) {
             String linea;
             int nroLinea = 0;
 
@@ -27,7 +42,7 @@ public class ManejadorArchivos {
 
                 // Corta el renglón en pedazos usando el punto y coma como separador
                 String[] d = linea.split(";");
-                
+
                 // try-catch interno: si una línea tiene un dato mal escrito, avisa y sigue leyendo las demás
                 try {
                     String tipo = d[0].trim();
@@ -35,28 +50,37 @@ public class ManejadorArchivos {
                     String nombre = d[2].trim();
                     String marca = d[3].trim();
                     String modelo = d[4].trim();
+                    double precio = Double.parseDouble(d[5].trim().replace(',', '.'));
+                    int stock = Integer.parseInt(d[6].trim());
 
                     Producto p = null;
                     // Instancia la clase exacta según la primera columna y la cantidad de datos
-                    if (tipo.equalsIgnoreCase("COMPUTADORA") && d.length == 9) {
-                        p = new Computadora(nombre, marca, modelo, d[5].trim(), Integer.parseInt(d[6].trim()), d[7].trim(), d[8].trim());
-                    } else if (tipo.equalsIgnoreCase("CELULAR") && d.length == 8) {
-                        p = new Celular(nombre, marca, modelo, d[5].trim(), Integer.parseInt(d[6].trim()), Integer.parseInt(d[7].trim()));
-                    } else if (tipo.equalsIgnoreCase("PERIFERICO") && d.length == 7) {
-                        p = new Periferico(nombre, marca, modelo, d[5].trim(), Boolean.parseBoolean(d[6].trim()));
-                    } else if (tipo.equalsIgnoreCase("MONITOR") && d.length == 8) {
-                        p = new Monitor(nombre, marca, modelo, d[5].trim(), Double.parseDouble(d[6].trim()), Integer.parseInt(d[7].trim()));
+                    if (tipo.equalsIgnoreCase("COMPUTADORA") && d.length == 11) {
+                        p = new Computadora(codigo, nombre, marca, modelo, precio, stock,
+                                d[7].trim(), Integer.parseInt(d[8].trim()), d[9].trim(), d[10].trim());
+                    } else if (tipo.equalsIgnoreCase("CELULAR") && d.length == 10) {
+                        p = new Celular(codigo, nombre, marca, modelo, precio, stock,
+                                d[7].trim(), Integer.parseInt(d[8].trim()), Integer.parseInt(d[9].trim()));
+                    } else if (tipo.equalsIgnoreCase("PERIFERICO") && d.length == 9) {
+                        String flag = d[8].trim();
+                        if (!flag.equalsIgnoreCase("true") && !flag.equalsIgnoreCase("false")) {
+                            throw new IllegalArgumentException("Valor booleano invalido: " + flag);
+                        }
+                        p = new Periferico(codigo, nombre, marca, modelo, precio, stock,
+                                d[7].trim(), Boolean.parseBoolean(flag));
+                    } else if (tipo.equalsIgnoreCase("MONITOR") && d.length == 10) {
+                        p = new Monitor(codigo, nombre, marca, modelo, precio, stock,
+                                d[7].trim(), Double.parseDouble(d[8].trim().replace(',', '.')),
+                                Integer.parseInt(d[9].trim()));
                     } else {
                         System.out.println("Aviso: Linea " + nroLinea + " ignorada por formato incorrecto.");
                     }
 
-                    // Asigna el código único y agrega el producto a la lista
                     if (p != null) {
-                        p.codigo = codigo;
                         lista.add(p);
                     }
-                } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
-                    // Atrapa errores si un número (RAM, Hz, pulgadas) tiene letras o faltan columnas
+                } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException e) {
+                    // Atrapa errores si un número (precio, stock, RAM, Hz, pulgadas) es inválido o faltan columnas
                     System.out.println("Error de datos en linea " + nroLinea + " del CSV: " + e.getMessage());
                 }
             }
@@ -76,7 +100,8 @@ public class ManejadorArchivos {
         }
 
         // BufferedWriter escribe los datos en disco de forma eficiente
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(nombreArchivo))) {
+        try (BufferedWriter bw = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(nombreArchivo), StandardCharsets.UTF_8))) {
             for (Producto p : resultados) {
                 bw.write(p.aFormatoCSV()); // Convierte cada objeto a su línea separada por ';'
                 bw.newLine(); // Agrega salto de línea

@@ -1,135 +1,304 @@
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
-        ArrayList<Producto> productos = new ArrayList<>();
+        ManejadorArchivos manejador = new ManejadorArchivos();
+        String rutaProductos = manejador.resolverRutaProductos();
+        File carpetaBase = new File(rutaProductos).getParentFile();
+
+        ArrayList<Producto> productos = manejador.leerProductos(rutaProductos);
+        System.out.println("Archivo cargado: " + rutaProductos + " (" + productos.size() + " productos).");
+
+        boolean huboCambios = false;
 
         try (Scanner sc = new Scanner(System.in)) {
             boolean ejecutando = true;
             while (ejecutando) {
-                System.out.println("\nGESTOR DE PRODUCTOS");
-                System.out.println("1: Añadir producto");
-                System.out.println("2: Eliminar producto");
-                System.out.println("3: Salir");
+                System.out.println("\n=== GESTOR DE PRODUCTOS TECNOLOGICOS ===");
+                System.out.println("1: Listar todos los productos");
+                System.out.println("2: Buscar por marca");
+                System.out.println("3: Buscar por nombre, modelo o codigo");
+                System.out.println("4: Filtrar por categoria");
+                System.out.println("5: Filtrar por rango de precio");
+                System.out.println("6: Filtrar por stock minimo");
+                System.out.println("7: Agregar producto");
+                System.out.println("8: Eliminar producto");
+                System.out.println("9: Salir");
 
-                int opcion = leerEntero(sc, "Seleccione una opcion: ");
+                int opcion = Validador.leerOpcionRango(sc, "Seleccione una opcion (1-9): ", 1, 9);
                 switch (opcion) {
                     case 1:
-                        agregarProducto(sc, productos);
+                        listarProductos(productos);
                         break;
                     case 2:
-                        eliminarProducto(sc, productos);
+                        buscarPorMarca(sc, productos, manejador, carpetaBase);
                         break;
-
-                    default:
-                        System.out.println("Opcion no valida.");
+                    case 3:
+                        buscarPorTexto(sc, productos, manejador, carpetaBase);
+                        break;
+                    case 4:
+                        filtrarPorCategoria(sc, productos, manejador, carpetaBase);
+                        break;
+                    case 5:
+                        filtrarPorPrecio(sc, productos, manejador, carpetaBase);
+                        break;
+                    case 6:
+                        filtrarPorStock(sc, productos, manejador, carpetaBase);
+                        break;
+                    case 7:
+                        agregarProducto(sc, productos);
+                        huboCambios = true;
+                        break;
+                    case 8:
+                        if (eliminarProducto(sc, productos)) {
+                            huboCambios = true;
+                        }
+                        break;
+                    case 9:
+                        if (huboCambios && !productos.isEmpty()) {
+                            if (Validador.leerConfirmacion(sc, "Hubo cambios en el catalogo. Desea guardarlos en productos.csv? (S/N): ")) {
+                                if (manejador.exportarResultados(productos, rutaProductos)) {
+                                    System.out.println("Catalogo actualizado en " + rutaProductos);
+                                }
+                            }
+                        }
+                        ejecutando = false;
+                        System.out.println("Saliendo del programa. Hasta luego!");
+                        break;
                 }
+            }
+        }
+    }
+
+    private static void listarProductos(ArrayList<Producto> productos) {
+        if (productos.isEmpty()) {
+            System.out.println("No hay productos cargados para mostrar.");
+            return;
+        }
+        System.out.println("\n--- LISTADO DE PRODUCTOS (" + productos.size() + ") ---");
+        for (int i = 0; i < productos.size(); i++) {
+            System.out.println((i + 1) + ". " + productos.get(i));
+        }
+    }
+
+    private static void buscarPorMarca(Scanner sc, ArrayList<Producto> productos, ManejadorArchivos manejador, File carpetaBase) {
+        if (productos.isEmpty()) {
+            System.out.println("No hay productos cargados para buscar.");
+            return;
+        }
+        String marcaBuscada = Validador.leerTextoNoVacio(sc, "Ingrese la marca a buscar: ").toLowerCase();
+        ArrayList<Producto> resultados = new ArrayList<>();
+        for (Producto p : productos) {
+            if (p.getMarca().toLowerCase().contains(marcaBuscada)) {
+                resultados.add(p);
+            }
+        }
+        mostrarYExportarResultados(sc, manejador, resultados, "marca_" + marcaBuscada, carpetaBase);
+    }
+
+    private static void buscarPorTexto(Scanner sc, ArrayList<Producto> productos, ManejadorArchivos manejador, File carpetaBase) {
+        if (productos.isEmpty()) {
+            System.out.println("No hay productos cargados para buscar.");
+            return;
+        }
+        String texto = Validador.leerTextoNoVacio(sc, "Ingrese nombre, modelo o codigo a buscar: ").toLowerCase();
+        ArrayList<Producto> resultados = new ArrayList<>();
+        for (Producto p : productos) {
+            if (p.getNombre().toLowerCase().contains(texto)
+                    || p.getModelo().toLowerCase().contains(texto)
+                    || p.getCodigo().toLowerCase().contains(texto)) {
+                resultados.add(p);
+            }
+        }
+        mostrarYExportarResultados(sc, manejador, resultados, "busqueda_" + texto, carpetaBase);
+    }
+
+    private static void filtrarPorCategoria(Scanner sc, ArrayList<Producto> productos, ManejadorArchivos manejador, File carpetaBase) {
+        if (productos.isEmpty()) {
+            System.out.println("No hay productos cargados para filtrar.");
+            return;
+        }
+        System.out.println("Seleccione la categoria:");
+        System.out.println("1: Computadora");
+        System.out.println("2: Celular");
+        System.out.println("3: Periferico");
+        System.out.println("4: Monitor");
+        int cat = Validador.leerOpcionRango(sc, "Opcion (1-4): ", 1, 4);
+
+        String categoriaElegida;
+        switch (cat) {
+            case 1:
+                categoriaElegida = "Computadora";
+                break;
+            case 2:
+                categoriaElegida = "Celular";
+                break;
+            case 3:
+                categoriaElegida = "Periferico";
+                break;
+            default:
+                categoriaElegida = "Monitor";
+                break;
+        }
+
+        ArrayList<Producto> resultados = new ArrayList<>();
+        for (Producto p : productos) {
+            if (p.getCategoria().equalsIgnoreCase(categoriaElegida)) {
+                resultados.add(p);
+            }
+        }
+        mostrarYExportarResultados(sc, manejador, resultados, "categoria_" + categoriaElegida.toLowerCase(), carpetaBase);
+    }
+
+    private static void filtrarPorPrecio(Scanner sc, ArrayList<Producto> productos, ManejadorArchivos manejador, File carpetaBase) {
+        if (productos.isEmpty()) {
+            System.out.println("No hay productos cargados para filtrar.");
+            return;
+        }
+        double precioMin = Validador.leerDecimalMinimo(sc, "Precio minimo: ", 0);
+        double precioMax;
+        while (true) {
+            precioMax = Validador.leerDecimalMinimo(sc, "Precio maximo: ", 0);
+            if (precioMax >= precioMin) {
+                break;
+            }
+            System.out.println("Error: El precio maximo no puede ser menor que el minimo.");
+        }
+
+        ArrayList<Producto> resultados = new ArrayList<>();
+        for (Producto p : productos) {
+            if (p.getPrecio() >= precioMin && p.getPrecio() <= precioMax) {
+                resultados.add(p);
+            }
+        }
+        String sufijo = "precio_" + (long) precioMin + "_a_" + (long) precioMax;
+        mostrarYExportarResultados(sc, manejador, resultados, sufijo, carpetaBase);
+    }
+
+    private static void filtrarPorStock(Scanner sc, ArrayList<Producto> productos, ManejadorArchivos manejador, File carpetaBase) {
+        if (productos.isEmpty()) {
+            System.out.println("No hay productos cargados para filtrar.");
+            return;
+        }
+        int stockMin = Validador.leerEnteroMinimo(sc, "Mostrar productos con stock mayor o igual a: ", 0);
+        ArrayList<Producto> resultados = new ArrayList<>();
+        for (Producto p : productos) {
+            if (p.getStock() >= stockMin) {
+                resultados.add(p);
+            }
+        }
+        mostrarYExportarResultados(sc, manejador, resultados, "stock_min_" + stockMin, carpetaBase);
+    }
+
+    private static void mostrarYExportarResultados(Scanner sc, ManejadorArchivos manejador,
+                                                   ArrayList<Producto> resultados, String sufijoArchivo, File carpetaBase) {
+        if (resultados.isEmpty()) {
+            System.out.println("No se encontraron productos que coincidan con el criterio.");
+            return;
+        }
+
+        System.out.println("\n--- RESULTADOS ENCONTRADOS (" + resultados.size() + ") ---");
+        for (int i = 0; i < resultados.size(); i++) {
+            System.out.println((i + 1) + ". " + resultados.get(i));
+        }
+
+        if (Validador.leerConfirmacion(sc, "\nDesea guardar estos resultados en un archivo? (S/N): ")) {
+            String limpio = sufijoArchivo.toLowerCase().replaceAll("[^a-z0-9_-]+", "_");
+            String nombreArchivo = "resultados_" + limpio + ".csv";
+            File destino = (carpetaBase != null) ? new File(carpetaBase, nombreArchivo) : new File(nombreArchivo);
+            if (manejador.exportarResultados(resultados, destino.getPath())) {
+                System.out.println("Resultados guardados correctamente en: " + destino.getPath());
             }
         }
     }
 
     private static void agregarProducto(Scanner sc, ArrayList<Producto> productos) {
-        System.out.println("Tipo de producto:");
+        System.out.println("\nTipo de producto:");
         System.out.println("1: Computadora");
         System.out.println("2: Celular");
         System.out.println("3: Periferico");
         System.out.println("4: Monitor");
-        int tipo = leerEntero(sc, "Seleccione una opcion: ");
-        if (tipo < 1 || tipo > 4) {
-            System.out.println("Tipo de producto no valido.");
-            return;
-        }
+        int tipo = Validador.leerOpcionRango(sc, "Seleccione una opcion (1-4): ", 1, 4);
 
         String codigo;
-        do {
-            codigo = leerTexto(sc, "Codigo: ");
+        while (true) {
+            codigo = Validador.leerTextoSinPuntoYComa(sc, "Codigo: ");
             boolean codigoExiste = false;
             for (Producto existente : productos) {
-                if (existente.codigo.equalsIgnoreCase(codigo)) {
+                if (existente.getCodigo().equalsIgnoreCase(codigo)) {
                     codigoExiste = true;
                     break;
                 }
             }
-            if (codigoExiste) {
-                System.out.println("Ya existe un producto con ese codigo.");
-                codigo = null;
+            if (!codigoExiste) {
+                break;
             }
-        } while (codigo == null);
+            System.out.println("Error: Ya existe un producto con ese codigo.");
+        }
 
-        String nombre = leerTexto(sc, "Nombre: ");
-        String marca = leerTexto(sc, "Marca: ");
-        String modelo = leerTexto(sc, "Modelo: ");
+        String nombre = Validador.leerTextoSinPuntoYComa(sc, "Nombre: ");
+        String marca = Validador.leerTextoSinPuntoYComa(sc, "Marca: ");
+        String modelo = Validador.leerTextoSinPuntoYComa(sc, "Modelo: ");
+        double precio = Validador.leerDecimalMinimo(sc, "Precio: ", 0);
+        int stock = Validador.leerEnteroMinimo(sc, "Stock: ", 0);
+
         Producto producto;
-
         switch (tipo) {
             case 1:
-                String procesadorPc = leerTexto(sc, "Procesador: ");
-                int ramPc = leerEntero(sc, "Memoria RAM (GB): ");
-                String placaMadre = leerTexto(sc, "Placa madre: ");
-                String placaVideo = leerTexto(sc, "Placa de video: ");
-                producto = new Computadora(nombre, marca, modelo, procesadorPc, ramPc, placaMadre, placaVideo);
+                String procesadorPc = Validador.leerTextoSinPuntoYComa(sc, "Procesador: ");
+                int ramPc = Validador.leerEnteroMinimo(sc, "Memoria RAM (GB): ", 1);
+                String placaMadre = Validador.leerTextoSinPuntoYComa(sc, "Placa madre: ");
+                String placaVideo = Validador.leerTextoSinPuntoYComa(sc, "Placa de video: ");
+                producto = new Computadora(codigo, nombre, marca, modelo, precio, stock,
+                        procesadorPc, ramPc, placaMadre, placaVideo);
                 break;
             case 2:
-                String almacenamiento = leerTexto(sc, "Almacenamiento: ");
-                String ramCelular = leerTexto(sc, "Memoria RAM: ");
-                String procesadorCelular = leerTexto(sc, "Procesador: ");
-                producto = new Celular(nombre, modelo, marca, almacenamiento, ramCelular, procesadorCelular);
+                String sistemaOperativo = Validador.leerTextoSinPuntoYComa(sc, "Sistema operativo: ");
+                int ramCelular = Validador.leerEnteroMinimo(sc, "Memoria RAM (GB): ", 1);
+                int almacenamiento = Validador.leerEnteroMinimo(sc, "Almacenamiento (GB): ", 1);
+                producto = new Celular(codigo, nombre, marca, modelo, precio, stock,
+                        sistemaOperativo, ramCelular, almacenamiento);
                 break;
             case 3:
-                String tipoPeriferico = leerTexto(sc, "Tipo de periferico: ");
-                String conexion = leerTexto(sc, "Tipo de conexion: ");
-                producto = new Periferico(nombre, marca, modelo, tipoPeriferico, conexion);
+                String conexion = Validador.leerTextoSinPuntoYComa(sc, "Tipo de conexion (ej. USB, Bluetooth): ");
+                boolean inalambrico = Validador.leerConfirmacion(sc, "Es inalambrico? (S/N): ");
+                producto = new Periferico(codigo, nombre, marca, modelo, precio, stock, conexion, inalambrico);
                 break;
             default:
-                String resolucion = leerTexto(sc, "Resolucion: ");
-                double pulgadas = leerDecimal(sc, "Tamano en pulgadas: ");
-                int tasaRefresco = leerEntero(sc, "Tasa de refresco (Hz): ");
-                producto = new Monitor(nombre, marca, modelo, resolucion, pulgadas, tasaRefresco);
+                String resolucion = Validador.leerTextoSinPuntoYComa(sc, "Resolucion (ej. 1920x1080): ");
+                double pulgadas = Validador.leerDecimalMinimo(sc, "Tamano en pulgadas: ", 1);
+                int tasaRefresco = Validador.leerEnteroMinimo(sc, "Tasa de refresco (Hz): ", 1);
+                producto = new Monitor(codigo, nombre, marca, modelo, precio, stock,
+                        resolucion, pulgadas, tasaRefresco);
                 break;
         }
 
-        producto.codigo = codigo;
         productos.add(producto);
-        System.out.println("Producto añadido correctamente.");
+        System.out.println("Producto agregado correctamente.");
     }
 
-    private static void eliminarProducto(Scanner sc, ArrayList<Producto> productos) {
-        String codigo = leerTexto(sc, "Codigo del producto a eliminar: ");
+    private static boolean eliminarProducto(Scanner sc, ArrayList<Producto> productos) {
+        if (productos.isEmpty()) {
+            System.out.println("No hay productos para eliminar.");
+            return false;
+        }
+        String codigo = Validador.leerTextoNoVacio(sc, "Codigo del producto a eliminar: ");
         for (int i = 0; i < productos.size(); i++) {
-            if (productos.get(i).codigo.equalsIgnoreCase(codigo)) {
-                productos.remove(i);
-                System.out.println("Producto eliminado correctamente.");
-                return;
+            Producto p = productos.get(i);
+            if (p.getCodigo().equalsIgnoreCase(codigo)) {
+                System.out.println("Producto encontrado: " + p);
+                if (Validador.leerConfirmacion(sc, "Confirma eliminar este producto? (S/N): ")) {
+                    productos.remove(i);
+                    System.out.println("Producto eliminado correctamente.");
+                    return true;
+                }
+                System.out.println("Eliminacion cancelada.");
+                return false;
             }
         }
         System.out.println("No se encontro un producto con ese codigo.");
-    }
-
-    private static String leerTexto(Scanner sc, String mensaje) {
-        System.out.print(mensaje);
-        return sc.nextLine().trim();
-    }
-
-    private static int leerEntero(Scanner sc, String mensaje) {
-        while (true) {
-            System.out.print(mensaje);
-            try {
-                return Integer.parseInt(sc.nextLine().trim());
-            } catch (NumberFormatException e) {
-                System.out.println("Ingrese un numero entero valido.");
-            }
-        }
-    }
-
-    private static double leerDecimal(Scanner sc, String mensaje) {
-        while (true) {
-            System.out.print(mensaje);
-            try {
-                return Double.parseDouble(sc.nextLine().trim().replace(',', '.'));
-            } catch (NumberFormatException e) {
-                System.out.println("Ingrese un numero valido.");
-            }
-        }
+        return false;
     }
 }

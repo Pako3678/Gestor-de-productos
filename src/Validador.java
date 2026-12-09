@@ -15,6 +15,17 @@ public class Validador {
         }
     }
 
+    // Evita textos vacíos y caracteres ';' que romperían el formato del archivo CSV
+    public static String leerTextoSinPuntoYComa(Scanner sc, String mensaje) {
+        while (true) {
+            String texto = leerTextoNoVacio(sc, mensaje);
+            if (!texto.contains(";")) {
+                return texto;
+            }
+            System.out.println("Error: El texto no puede contener punto y coma (';').");
+        }
+    }
+
     // Controla NumberFormatException si el usuario escribe letras en lugar de un número entero
     public static int leerEntero(Scanner sc, String mensaje) {
         while (true) {
@@ -27,6 +38,17 @@ public class Validador {
         }
     }
 
+    // Valida que un número entero sea mayor o igual al mínimo permitido
+    public static int leerEnteroMinimo(Scanner sc, String mensaje, int min) {
+        while (true) {
+            int valor = leerEntero(sc, mensaje);
+            if (valor >= min) {
+                return valor;
+            }
+            System.out.println("Error: El valor debe ser mayor o igual a " + min + ".");
+        }
+    }
+
     // Controla NumberFormatException en números decimales (acepta tanto punto como coma)
     public static double leerDecimal(Scanner sc, String mensaje) {
         while (true) {
@@ -36,6 +58,17 @@ public class Validador {
             } catch (NumberFormatException e) {
                 System.out.println("Error: Debe ingresar un numero decimal valido.");
             }
+        }
+    }
+
+    // Valida que un número decimal sea mayor o igual al mínimo permitido
+    public static double leerDecimalMinimo(Scanner sc, String mensaje, double min) {
+        while (true) {
+            double valor = leerDecimal(sc, mensaje);
+            if (valor >= min) {
+                return valor;
+            }
+            System.out.println("Error: El valor debe ser mayor o igual a " + min + ".");
         }
     }
 
